@@ -1,0 +1,22 @@
+# Sanal ortam ve Python onbellekleri
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Uretilen videolar, sesler ve gecici is klasorleri
+cikti/
+*.mp4
+*.wav
+*.mp3
+*.ogg
+*.srt
+*.ass
+
+# Kisisel yan araclar ve harici depolar
+Ses/
+ses/
+saka_ses.py
+seed_vc_repo/
+hazir_senaryo.json
+senaryo.json
