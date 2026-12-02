@@ -47,7 +47,7 @@
     "class_type": "KSampler",
     "inputs": {
       "seed": 42,
-      "steps": 14,
+      "steps": 12,
       "cfg": 1.0,
       "sampler_name": "euler",
       "scheduler": "simple",
@@ -124,7 +124,7 @@
     "inputs": {
       "width": 480,
       "height": 832,
-      "length": 81,
+      "length": 65,
       "batch_size": 1,
       "positive": ["12", 0],
       "negative": ["13", 0],
@@ -144,7 +144,7 @@
     "class_type": "KSampler",
     "inputs": {
       "seed": 42,
-      "steps": 15,
+      "steps": 12,
       "cfg": 5.5,
       "sampler_name": "uni_pc",
       "scheduler": "simple",

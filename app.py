@@ -97,7 +97,6 @@ ESNEK_YASAKLI_KELIMELER = [
     "leggings", "tight clothes", "uncovered hair", "statue", "nude"
 ]
 
-# Whisper'in sessiz son kisimlarda urettigi klasik halüsinasyon kaliplari
 WHISPER_HALUSINASYONLAR = [
     r"altyazı\s*m\.?\s*k\.?",
     r"altyazı\s*[:\-].*",
@@ -109,20 +108,21 @@ WHISPER_HALUSINASYONLAR = [
 
 
 # --- BELLEK VE SİSTEM YÖNETİMİ ---
-def tam_bellek_temizle():
-    """PyTorch VRAM, Python RAM ve ComfyUI model bellegini tamamen bosaltir."""
+def tam_bellek_temizle(comfy_modelleri_bosalt=True):
+    """PyTorch VRAM, Python RAM ve istege bagli olarak ComfyUI model bellegini bosaltir."""
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
         torch.cuda.ipc_collect()
-    try:
-        requests.post(
-            f"{COMFY_URL}/free",
-            json={"unload_models": True, "free_memory": True},
-            timeout=3,
-        )
-    except requests.RequestException:
-        pass
+    if comfy_modelleri_bosalt:
+        try:
+            requests.post(
+                f"{COMFY_URL}/free",
+                json={"unload_models": True, "free_memory": True},
+                timeout=3,
+            )
+        except requests.RequestException:
+            pass
     gc.collect()
 
 
@@ -412,32 +412,25 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
         ses_suresi = librosa.get_duration(path=str(ses_wav))
         log_ekle(f"[OK] Ses üretildi. Gerçek ses süresi: {ses_suresi:.2f} saniye")
 
-        # 2. ADIM: ALTYAZI ÜRETİMİ (HALÜSİNASYON FİLTRELİ)
-        durum_kutusu.info("📝 **[2/5] Faster-Whisper ile Kelime Senkronlu Altyazı Çıkarılıyor...**")
-        ilerleme_cubugu.progress(18)
+        # 2. ADIM: ALTYAZI ÜRETİMİ (HIZLI MEDIUM MODEL + HALÜSİNASYON FİLTRELİ)
+        durum_kutusu.info("📝 **[2/5] Faster-Whisper (Medium) ile Altyazı Çıkarılıyor...**")
+        ilerleme_cubugu.progress(16)
         ses_dizisi, _ = librosa.load(str(ses_wav), sr=16000, mono=True)
 
         try:
-            model = WhisperModel("large-v3", device="cuda", compute_type="float16")
-            segments, _ = model.transcribe(
-                ses_dizisi,
-                language="tr",
-                word_timestamps=True,
-                condition_on_previous_text=False,
-                no_speech_threshold=0.6,
-            )
-            segment_listesi = list(segments)
+            model = WhisperModel("medium", device="cuda", compute_type="float16")
         except Exception as e:
             log_ekle(f"[UYARI] CUDA Whisper yerine CPU moduna geçildi: {e}")
             model = WhisperModel("medium", device="cpu", compute_type="int8")
-            segments, _ = model.transcribe(
-                ses_dizisi,
-                language="tr",
-                word_timestamps=True,
-                condition_on_previous_text=False,
-                no_speech_threshold=0.6,
-            )
-            segment_listesi = list(segments)
+
+        segments, _ = model.transcribe(
+            ses_dizisi,
+            language="tr",
+            word_timestamps=True,
+            condition_on_previous_text=False,
+            no_speech_threshold=0.6,
+        )
+        segment_listesi = list(segments)
 
         if ayarlar["altyazi_stili"] == "Karaoke (Altın Sarısı Vurgulu .ass)":
             altyazi_yolu = is_klasoru / "altyazi.ass"
@@ -447,10 +440,10 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
             srt_klasik_olustur(segment_listesi, altyazi_yolu, ses_suresi)
 
         del model
-        tam_bellek_temizle()
+        tam_bellek_temizle(comfy_modelleri_bosalt=True)
         log_ekle(f"[OK] Altyazı hazır ve halüsinasyonlardan temizlendi ({ayarlar['altyazi_stili']}).")
 
-        # 3. ADIM: COMFYUI SAHNE ÜRETİMİ
+        # 3. ADIM: COMFYUI SAHNE ÜRETİMİ (KUYRUK VE HATA KONTROLLÜ)
         if not comfyui_durum_kontrol():
             raise RuntimeError("ComfyUI sunucusu (127.0.0.1:8188) kapalı görünüyor! Önce ComfyUI'yi başlatın.")
 
@@ -467,7 +460,7 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
         toplam_sahne = len(sahneler)
 
         for idx, sahne in enumerate(sahneler, start=1):
-            ilerleme = 22 + int((idx - 1) / toplam_sahne * 58)
+            ilerleme = 20 + int((idx - 1) / toplam_sahne * 60)
             ilerleme_cubugu.progress(ilerleme)
             durum_kutusu.info(f"🎬 **[3/5] ComfyUI Sahne {idx}/{toplam_sahne} Üretiliyor...**")
 
@@ -486,14 +479,17 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
             wf["12"]["inputs"]["text"] = pozitif_motion
             wf["18"]["inputs"]["seed"] = sahne_seed
 
-            res = requests.post(f"{COMFY_URL}/prompt", json={"prompt": wf})
+            res = requests.post(f"{COMFY_URL}/prompt", json={"prompt": wf}, timeout=10)
             if res.status_code != 200:
                 raise RuntimeError(f"ComfyUI API Hatası: {res.text}")
             prompt_id = res.json()["prompt_id"]
             log_ekle(f"Sahne {idx}/{toplam_sahne} kuyruğa alındı (ID: {prompt_id[:8]})...")
 
+            baslangic_zamani = time.time()
             while True:
-                history = requests.get(f"{COMFY_URL}/history/{prompt_id}").json()
+                gecen_sn = int(time.time() - baslangic_zamani)
+                history = requests.get(f"{COMFY_URL}/history/{prompt_id}", timeout=5).json()
+
                 if prompt_id in history:
                     kayit = history[prompt_id]
                     if kayit.get("status", {}).get("status_str") == "error":
@@ -504,12 +500,26 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
                     hedef_yol = (is_klasoru / f"sahne_{idx}.mp4").resolve()
                     shutil.copy2(kaynak_yol, hedef_yol)
                     video_dosyalari.append(str(hedef_yol))
-                    log_ekle(f"[OK] Sahne {idx}/{toplam_sahne} tamamlandı.")
+                    log_ekle(f"[OK] Sahne {idx}/{toplam_sahne} tamamlandı ({gecen_sn} sn).")
                     break
-                time.sleep(2)
 
-        # ComfyUI VRAM modellerini bosalt
-        tam_bellek_temizle()
+                # Kuyruk kontrolu ve canli sure bildirimi
+                if gecen_sn > 0 and gecen_sn % 15 == 0:
+                    q_durum = requests.get(f"{COMFY_URL}/queue", timeout=5).json()
+                    if not q_durum.get("queue_running") and not q_durum.get("queue_pending"):
+                        raise RuntimeError(
+                            f"ComfyUI Sahne {idx} kuyruktan düştü (Olası 16GB VRAM taşması veya ComfyUI hatası). "
+                            "ComfyUI terminalini kontrol edin."
+                        )
+                    durum_kutusu.info(f"🎬 **[3/5] ComfyUI Sahne {idx}/{toplam_sahne} İşleniyor... ({gecen_sn} sn)**")
+
+                if gecen_sn > 300:
+                    raise RuntimeError(f"Sahne {idx} 300 saniye zaman aşımına uğradı. ComfyUI yanıt vermiyor.")
+
+                time.sleep(3)
+
+        # ComfyUI VRAM modellerini tamamen bosalt
+        tam_bellek_temizle(comfy_modelleri_bosalt=True)
         log_ekle("[OK] ComfyUI VRAM modelleri temizlendi.")
 
         # 4. ADIM: FFMPEG AKIŞKAN KARE ENTERPOLASYONU + SÜRE SENKRONU + KURGU
@@ -525,7 +535,6 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
 
         filtre_parcalari = []
         for i in range(n):
-            # minterpolate=mi_mode=blend ile 16fps -> 30fps gecisinde takilma/stop-motion hissini yok eder
             filtre_parcalari.append(
                 f"[{i}:v]scale=1080:1920:flags=lanczos,minterpolate=fps=30:mi_mode=blend,format=yuv420p[v{i}];"
             )
@@ -607,7 +616,6 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
         sosyal_postlar = sosyal_medya_metni_uret(baslik, dis_ses)
         log_ekle("[OK] Instagram Reels ve TikTok paylaşım metinleri hazırlandı.")
 
-        # Geçmiş işler kaydına ekle
         gecmis_kayit = {
             "id": zaman_damgasi,
             "tarih": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -620,16 +628,13 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
         }
         gecmis_kaydet(gecmis_kayit)
 
-        # Gecici sahne dosyalarini temizle (disk ve RAM tasarrufu)
         shutil.rmtree(is_klasoru, ignore_errors=True)
-
         ilerleme_cubugu.progress(100)
         log_ekle("[TAMAMLANDI] Tüm işlemler bitti, geçici dosyalar ve bellek temizlendi.")
         return gecmis_kayit
 
     finally:
-        # Her kosulda RAM ve GPU VRAM'i tamamen bosalt
-        tam_bellek_temizle()
+        tam_bellek_temizle(comfy_modelleri_bosalt=True)
 
 
 # --- SESSION STATE BAŞLATMA ---
@@ -640,7 +645,6 @@ if "son_kayitlar" not in st.session_state:
 if "uretim_aktif" not in st.session_state:
     st.session_state["uretim_aktif"] = False
 
-# Kuyruk tetiklendiyse korumayi aninda ac
 if st.session_state.get("kuyruk"):
     st.session_state["uretim_aktif"] = True
 
@@ -661,7 +665,7 @@ with st.sidebar:
         st.error("🔴 ComfyUI Kapalı (127.0.0.1:8188)")
 
     if st.button("🧹 RAM & GPU VRAM Temizle", use_container_width=True, disabled=st.session_state["uretim_aktif"]):
-        tam_bellek_temizle()
+        tam_bellek_temizle(comfy_modelleri_bosalt=True)
         st.toast("RAM ve ekran kartı VRAM belleği boşaltıldı!", icon="✅")
 
     st.divider()
@@ -910,7 +914,7 @@ with col_sag:
         finally:
             st.session_state["uretim_aktif"] = False
             sayfa_yenileme_korumasi(False)
-            tam_bellek_temizle()
+            tam_bellek_temizle(comfy_modelleri_bosalt=True)
 
     if st.session_state["son_kayitlar"]:
         st.divider()
