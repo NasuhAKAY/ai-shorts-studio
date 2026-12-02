@@ -24,7 +24,7 @@
   "21": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "woman, female, girl, yoga, fitness, leggings, tight clothes, uncovered hair, western meditation, buddha, statue, church, cross, inappropriate, blurry, watermark, text, ugly",
+      "text": "floating objects, levitating, impossible physics, surreal, extra limbs, distorted hands, blurry, watermark, text, ugly",
       "clip": ["2", 0]
     }
   },
@@ -47,7 +47,7 @@
     "class_type": "KSampler",
     "inputs": {
       "seed": 42,
-      "steps": 12,
+      "steps": 14,
       "cfg": 1.0,
       "sampler_name": "euler",
       "scheduler": "simple",
@@ -101,7 +101,7 @@
   "13": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "woman, female, yoga, fast motion, morphing, distorted, blurry, watermark, text, ugly, low quality, flickering",
+      "text": "static, frozen, choppy, stuttering, jittery, morphing, distorted, impossible physics, floating objects, blurry, watermark, text, ugly, low quality, flickering",
       "clip": ["10", 0]
     }
   },
@@ -124,7 +124,7 @@
     "inputs": {
       "width": 480,
       "height": 832,
-      "length": 65,
+      "length": 81,
       "batch_size": 1,
       "positive": ["12", 0],
       "negative": ["13", 0],
@@ -136,7 +136,7 @@
   "17": {
     "class_type": "ModelSamplingSD3",
     "inputs": {
-      "shift": 8.0,
+      "shift": 5.0,
       "model": ["9", 0]
     }
   },
@@ -144,8 +144,8 @@
     "class_type": "KSampler",
     "inputs": {
       "seed": 42,
-      "steps": 14,
-      "cfg": 6.0,
+      "steps": 15,
+      "cfg": 5.5,
       "sampler_name": "uni_pc",
       "scheduler": "simple",
       "denoise": 1.0,
@@ -170,7 +170,7 @@
       "filename_prefix": "shorts_sahne",
       "format": "video/h264-mp4",
       "pix_fmt": "yuv420p",
-      "crf": 17,
+      "crf": 16,
       "save_metadata": false,
       "pingpong": false,
       "save_output": true,
