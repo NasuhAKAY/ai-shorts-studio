@@ -22,8 +22,8 @@ from faster_whisper import WhisperModel
 
 # --- SAYFA AYARLARI ---
 st.set_page_config(
-    page_title="Shorts Fabrikası — Yerel AI Stüdyo",
-    page_icon="🎬",
+    page_title="Işık ve Hakikat — Çocuk Animasyon & Kısa Film Stüdyosu",
+    page_icon="🌙",
     layout="wide",
 )
 
@@ -37,64 +37,131 @@ CIKTI_KLASORU = Path("cikti")
 CIKTI_KLASORU.mkdir(exist_ok=True)
 GECMIS_DOSYASI = CIKTI_KLASORU / "gecmis_isler.json"
 
+MIN_VIDEO_SURESI = 60.0   # Minimum 1 dakika
+MAX_VIDEO_SURESI = 180.0  # Maksimum 3 dakika
+
+# --- IŞIK VE HAKİKAT EVRENİ: SABİT KARAKTER DNA KARTLARI ---
+VARSAYILAN_KARAKTERLER = {
+    "CHAR_1": (
+        "7-year-old Turkish boy named Omer, short neat wavy dark brown hair, big bright warm hazel eyes, "
+        "friendly freckled nose, wearing a sky-blue cotton knit sweater over a white collared shirt, "
+        "beige chino pants, and brown leather shoes, Pixar 3D animated character design, expressive joyful face, soft subsurface scattering"
+    ),
+    "CHAR_2": (
+        "Kind-hearted 68-year-old Turkish grandfather named Mustafa Dede with a neatly trimmed snowy white beard, "
+        "gentle crinkles around warm brown eyes, wearing a traditional cream linen shirt, an olive-green wool cardigan vest, "
+        "dark grey trousers, and holding wooden amber prayer beads, Pixar 3D animated character design, warm wise expression"
+    ),
+    "CHAR_3": (
+        "Small chubby fluffy cream-and-cinnamon tabby kitten named Pamuk with oversized curious emerald-green eyes, "
+        "pink nose, white paws, and a tiny woven teal collar with a small brass bell, Pixar 3D animated animal character, soft detailed fur"
+    ),
+}
+
+VARSAYILAN_MEKAN_DNA = (
+    "Sunlit traditional Ottoman stone courtyard with warm honey-colored limestone arches, "
+    "carved marble fountain, blooming red geranium pots, and golden morning sunlight beams"
+)
+
+# --- ÇOKLU SESLENDİRME PROFİLLERİ ---
+SES_ROLLERI = {
+    "anlatici": {"ses": "tr-TR-EmelNeural", "pitch": "-2Hz", "rate_fark": -4},
+    "cocuk": {"ses": "tr-TR-EmelNeural", "pitch": "+24Hz", "rate_fark": 4},
+    "yasli": {"ses": "tr-TR-AhmetNeural", "pitch": "-12Hz", "rate_fark": -8},
+    "erkek": {"ses": "tr-TR-AhmetNeural", "pitch": "+0Hz", "rate_fark": 0},
+    "kadin": {"ses": "tr-TR-EmelNeural", "pitch": "+2Hz", "rate_fark": 0},
+}
+
+# --- GÖRSEL STİL MOTORU ---
 GORSEL_STILLERI = {
-    "Gerçekçi Sinematik (Cami & Manevi)": {
+    "Pixar 3D Çocuk Animasyonu (Sıcak & Neşeli)": {
+        "kalkan_varsayilan": False,
+        "wan_shift": 6.5,
         "dna": (
-            "Shot on ARRI Alexa 35mm cinema camera, natural real-world physics and gravity, "
-            "inside and around a historic Ottoman stone mosque at dawn, warm golden sunrise rays "
-            "filtering through arched stained-glass windows, authentic textures, Kodak Portra color grading, "
-            "hyper-realistic, photorealistic, vertical 9:16, 8k"
+            "Pixar and Disney 3D animated feature film style, expressive emotive eyes, "
+            "soft subsurface scattering skin and fur texture, warm golden cinematic rim lighting, "
+            "shallow depth of field, 35mm virtual cinema lens, vibrant child-friendly warm color palette, "
+            "consistent character design, high detail 3D CGI render, vertical 9:16, 8k"
         ),
         "motion_dna": (
-            "Continuous fluid 24fps cinema camera tracking shot, natural realistic physics, "
-            "gentle dust motes drifting in sunbeams, natural water ripples, smooth unbroken motion"
+            "Expressive Pixar character animation, natural eye blinking and lively facial reaction, "
+            "smooth cinematic camera push-in, gentle hair and cloth physics, fluid 3D motion, no morphing"
         ),
         "negatif": (
-            "cartoon, anime, 3d render, illustration, painting, CGI, floating objects, levitating, "
-            "impossible physics, surreal, distorted geometry, morphing, jerky motion, blurry, watermark, text, ugly"
+            "scary, dark horror, gloomy, photorealistic live action, uncanny valley, deformed hands, "
+            "extra fingers, fused fingers, cross-eyed, melting face, morphing, distorted anatomy, watermark, text, blurry, low quality"
+        ),
+        "wan_negatif": (
+            "deformed hands, extra fingers, melting face, morphing, static frozen pose, jerky motion, "
+            "distorted geometry, scary face, blurry, watermark, text, ugly, flickering"
         ),
     },
-    "3D Çizgi Film (Pixar / Disney Tarzı)": {
+    "Ghibli / Sulu Boya Masal Dünyası": {
+        "kalkan_varsayilan": False,
+        "wan_shift": 6.2,
         "dna": (
-            "Consistent character design: cute 9-year-old Muslim boy wearing a clean white knitted prayer cap takke "
-            "and a modest light-beige cotton tunic shirt with rolled-up sleeves, anatomically accurate hands and fingers, "
-            "realistic water physics, 3D Pixar and Disney animation movie style, stylized cute 3D render, "
-            "vibrant warm morning lighting, soft global illumination, vertical 9:16, masterpiece 3D animation"
+            "Studio Ghibli and Makoto Shinkai inspired theatrical anime film style, "
+            "hand-painted warm watercolor background, expressive cel-shaded character art, "
+            "dappled sunlight through leaves, peaceful whimsical atmosphere, vertical 9:16, 8k"
         ),
         "motion_dna": (
-            "Fluid Pixar feature-film character animation, natural continuous motion, "
-            "realistic flowing water droplets, smooth camera glide, no sudden jumps"
+            "Fluid hand-drawn anime movement, gentle breeze blowing hair and clothes, sparkling expressive eyes, "
+            "smooth cinematic camera pan, warm sunlight shimmer, no morphing"
         ),
         "negatif": (
-            "photorealistic, real photo, live action, changing outfit, extra fingers, distorted hands, "
-            "floating objects, impossible physics, morphing limbs, dark horror, blurry, watermark, text, ugly, deformed"
+            "3d CGI, photorealistic, dark horror, deformed hands, extra fingers, messy lineart, "
+            "morphing, distorted face, watermark, text, blurry, ugly"
+        ),
+        "wan_negatif": (
+            "3d CGI, photorealistic, deformed hands, extra fingers, morphing, melting, jerky choppy animation, "
+            "blurry, watermark, text, flickering"
         ),
     },
-    "2D İllüstrasyon (Hikaye Kitabı)": {
+    "Stanley Kubrick Yönetmenlik (İnsansız Mekân Belgesel)": {
+        "kalkan_varsayilan": True,
+        "wan_shift": 5.0,
         "dna": (
-            "Warm storybook 2D digital illustration, soft watercolor and gouache textures, golden light, "
-            "grounded realistic composition, peaceful Islamic art aesthetic, clean linework, vertical 9:16, high detail"
+            "Directed by Stanley Kubrick, strict symmetrical one-point perspective composition, "
+            "shot on Panavision 70mm camera with wide-angle Zeiss 18mm prime lens, "
+            "Barry Lyndon natural light cinematography, dramatic chiaroscuro light and shadow contrast, "
+            "historic Ottoman stone mosque in Istanbul at dawn, 100% real-world physics, hyper-realistic, vertical 9:16, 8k"
         ),
         "motion_dna": (
-            "Smooth parallax 2D animation motion, gentle swaying light and leaves, steady fluid camera pan"
+            "Hypnotic slow symmetrical Steadicam dolly push-in along the central axis, "
+            "100% realistic real-world physics, natural flowing water or subtle light shift, no morphing"
         ),
-        "negatif": "photorealistic, 3d render, photo, surreal, floating objects, distorted anatomy, blurry, watermark, text, ugly",
-    },
-    "Serbest (DNA Ekleme — Sadece Prompt)": {
-        "dna": "",
-        "motion_dna": "Smooth fluid natural motion, realistic physics, steady camera movement",
-        "negatif": "floating objects, impossible physics, distorted anatomy, morphing, blurry, watermark, text, ugly, low quality",
+        "negatif": (
+            "cartoon, anime, 3d render, CGI, human hands, fingers, face, person, deformed anatomy, "
+            "floating objects, impossible physics, morphing, distorted, blurry, watermark, text, ugly"
+        ),
+        "wan_negatif": (
+            "cartoon, anime, 3d render, CGI, deformed hands, extra fingers, morphing, melting, "
+            "jerky, choppy, blurry, watermark, text, flickering"
+        ),
     },
 }
 
-KATI_YASAKLI_KELIMELER = [
-    "woman", "female", "girl", "yoga", "meditation", "stretching",
-    "person", "people", "man", "men", "boy", "child", "face", "portrait", "statue"
-]
+# --- SİNEMATİK GEÇİŞ KÜTÜPHANESİ ---
+GECIS_PRESETLERI = {
+    "Sinematik Dinamik Karışım (Önerilen — Canlı Hikâye Akışı)": [
+        ("smoothleft", 0.55),
+        ("dissolve", 0.50),
+        ("circleopen", 0.60),
+        ("smoothright", 0.55),
+        ("wipeleft", 0.50),
+        ("fadewhite", 0.55),
+    ],
+    "Pürüzsüz Yana Kaydırma (Smooth Slide)": [("smoothleft", 0.55)],
+    "Dairesel Masal Açılışı (Circle Open)": [("circleopen", 0.60)],
+    "Sinematik Çözülme (Dissolve)": [("dissolve", 0.55)],
+    "Altın Işık Parlaması (Warm White Flash)": [("fadewhite", 0.55)],
+    "Keskin Sinema Kesmesi (Sharp Cut)": [("fade", 0.05)],
+}
 
-ESNEK_YASAKLI_KELIMELER = [
-    "woman", "female", "girl", "yoga", "meditation", "stretching",
-    "leggings", "tight clothes", "uncovered hair", "statue", "nude"
+GERCEKCI_FILTRE_KELIMELERI = [
+    "woman", "female", "girl", "boy", "child", "man", "men", "person", "people",
+    "hand", "hands", "finger", "fingers", "foot", "feet", "face", "portrait",
+    "3d pixar", "pixar", "disney", "cartoon", "animated", "animation", "cute", "stylized"
 ]
 
 WHISPER_HALUSINASYONLAR = [
@@ -109,7 +176,6 @@ WHISPER_HALUSINASYONLAR = [
 
 # --- BELLEK VE SİSTEM YÖNETİMİ ---
 def tam_bellek_temizle(comfy_modelleri_bosalt=True):
-    """PyTorch VRAM, Python RAM ve istege bagli olarak ComfyUI model bellegini bosaltir."""
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
@@ -127,14 +193,13 @@ def tam_bellek_temizle(comfy_modelleri_bosalt=True):
 
 
 def sayfa_yenileme_korumasi(aktif: bool):
-    """Uretim sirasinda yanlislikla tarayici yenileme/kapatma islemini onay penceresiyle engeller."""
     if aktif:
         components.html(
             """
             <script>
             window.parent.onbeforeunload = function(e) {
                 e.preventDefault();
-                e.returnValue = 'Video üretimi devam ediyor! Sayfayı yenilerseniz işlem yarıda kesilecek.';
+                e.returnValue = 'Animasyon üretimi devam ediyor! Sayfayı yenilerseniz işlem yarıda kesilecek.';
                 return e.returnValue;
             };
             </script>
@@ -160,6 +225,17 @@ def comfyui_durum_kontrol():
         return False
 
 
+def video_suresi_al(video_yolu):
+    cmd = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        str(video_yolu),
+    ]
+    sonuc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
+    return float(sonuc.stdout.strip())
+
+
 def gecmis_yukle():
     if GECMIS_DOSYASI.exists():
         try:
@@ -180,18 +256,41 @@ def gecmis_kaydet(kayit):
 def dosya_adi_temizle(baslik):
     temiz = re.sub(r"[^\w\s-]", "", baslik, flags=re.UNICODE).strip().lower()
     temiz = re.sub(r"[-\s]+", "_", temiz)
-    return temiz[:45] or "shorts_video"
+    return temiz[:45] or "isik_ve_hakikat_bolum"
 
 
-def prompt_guvenlik_filtrele(prompt_metni, filtre_modu):
-    if filtre_modu == "Kapalı (Hiç Dokunma)":
+def karakter_ve_mekan_enjekte_et(prompt_metni, karakterler_sozlugu, mekan_dna):
+    sonuc = prompt_metni
+    if karakterler_sozlugu:
+        for etiket, dna_tanimi in karakterler_sozlugu.items():
+            if not dna_tanimi.strip():
+                continue
+            temiz_etiket = etiket.strip("[]")
+            kalip = re.compile(rf"\[?{re.escape(temiz_etiket)}\]?", flags=re.IGNORECASE)
+            if kalip.search(sonuc):
+                sonuc = kalip.sub(f"({dna_tanimi.strip()})", sonuc)
+
+    if mekan_dna and mekan_dna.strip():
+        mekan_kalip = re.compile(r"\[?MEKAN\]?", flags=re.IGNORECASE)
+        if mekan_kalip.search(sonuc):
+            sonuc = mekan_kalip.sub(f"({mekan_dna.strip()})", sonuc)
+        else:
+            sonuc = f"{sonuc.strip(' ,')}, set in {mekan_dna.strip()}"
+
+    return sonuc
+
+
+def prompt_gercekcilik_filtrele(prompt_metni, kalkan_aktif):
+    if not kalkan_aktif:
         return prompt_metni.strip()
 
-    liste = KATI_YASAKLI_KELIMELER if filtre_modu == "Katı (İnsan Figürü Tamamen Yasak)" else ESNEK_YASAKLI_KELIMELER
     temiz = prompt_metni
-    for kelime in liste:
+    for kelime in GERCEKCI_FILTRE_KELIMELERI:
         temiz = re.sub(rf"\b{kelime}\b", "", temiz, flags=re.IGNORECASE)
-    return re.sub(r"\s+", " ", temiz).strip(" ,")
+    temiz = re.sub(r"\s+", " ", temiz).strip(" ,")
+    if len(temiz) < 15:
+        temiz = "Symmetrical one-point perspective of an Ottoman mosque stone courtyard and marble fountain with flowing water at dawn"
+    return temiz
 
 
 def altyazi_metni_temizle(metin):
@@ -218,7 +317,6 @@ def format_zaman_ass(saniye):
 
 
 def kelimeleri_filtrele(segment_listesi, max_ses_suresi):
-    """Ses suresini asan veya Whisper halusinasyonu iceren kelimeleri ayiklar."""
     temiz_kelimeler = []
     for segment in segment_listesi:
         seg_temiz = altyazi_metni_temizle(segment.text or "")
@@ -282,22 +380,21 @@ def srt_klasik_olustur(segment_listesi, srt_yolu, max_ses_suresi):
             sayac += 1
 
 
-def sosyal_medya_metni_uret(baslik, dis_ses):
-    """Ollama kullanarak Instagram Reels ve TikTok icin paylasim metni ve hashtag uretir."""
+def sosyal_medya_metni_uret(baslik, tum_metin):
     prompt = f"""
-    Aşağıdaki dikey video (Reels / TikTok) içeriği için yüksek etkileşimli Türkçe sosyal medya açıklamaları hazırla.
+    Aşağıdaki "Işık ve Hakikat" çocuk animasyon bölümü (YouTube / Instagram Reels / TikTok) için ailelerin ve çocukların ilgisini çekecek sıcak, samimi Türkçe paylaşım açıklamaları hazırla.
     Video Başlığı: "{baslik}"
-    Video Metni: "{dis_ses}"
+    Hikâye Özeti: "{tum_metin[:1200]}"
 
     KURALLAR:
-    1. Instagram Reels açıklaması: Merak uyandıran 1 giriş cümlesi, 2 cümlelik anlamlı özet, izleyiciden yorum isteyen samimi bir kapanış sorusu ve 10-12 adet ilgili Türkçe/İngilizce hashtag.
-    2. TikTok açıklaması: Kısa, akıcı 1-2 cümle ve keşfete uygun 6-8 adet etiket.
-    3. Abartısız, doğal, samimi ve edebi bir dil kullan.
+    1. Instagram Reels açıklaması: Ebeveynleri ve çocukları yakalayan 1 sıcak giriş cümlesi, hikâyenin verdiği güzel ahlak mesajını anlatan 2 kısa cümle, çocuklara ve ailelere yönelik samimi bir soru ve 10-12 ilgili Türkçe/İngilizce hashtag (#isikvehakikat #cocukhikayeleri #degerleregitimi #animasyon vb.).
+    2. YouTube / TikTok açıklaması: Kısa, merak uyandıran 1-2 cümle ve keşfet etiketleri.
+    3. Korkutucu veya yargılayıcı değil, sevgi dolu ve pedagojik bir dil kullan.
 
     Yanıtı SADECE aşağıdaki JSON formatında ver:
     {{
         "instagram": "Instagram Reels açıklama metni ve hashtagler...",
-        "tiktok": "TikTok açıklama metni ve hashtagler..."
+        "tiktok": "YouTube ve TikTok açıklama metni ve hashtagler..."
     }}
     """
     try:
@@ -320,40 +417,55 @@ def sosyal_medya_metni_uret(baslik, dis_ses):
         return json.loads(ham)
     except Exception as e:
         return {
-            "instagram": f"{baslik}\n\n{dis_ses}\n\nDüşüncelerini yorumlarda paylaşabilirsin.\n\n#islam #maneviyat #huzur #reels #kesfet",
-            "tiktok": f"{baslik} #islam #maneviyat #kesfet #fyp",
+            "instagram": f"{baslik}\n\nSiz bu hikâyeden ne öğrendiniz? Yorumlarda buluşalım.\n\n#isikvehakikat #cocukhikayeleri #degerleregitimi #islamicforkids #animasyon #reels",
+            "tiktok": f"{baslik} #isikvehakikat #cocukhikayeleri #animasyon #kesfet",
             "hata": str(e),
         }
 
 
-def ollama_senaryo_uret(konu, stil_adi):
-    cizgi_film_mi = "Çizgi Film" in stil_adi or "İllüstrasyon" in stil_adi
-    gorsel_kural = (
-        "3D Pixar/Disney animasyon tarzında, eğitici ve aile dostu sahneler yaz."
-        if cizgi_film_mi
-        else "Görsel promptlarda insan, kadın, erkek, yoga, spor geçmesin; cami mimarisi, şadırvan suyu, seccade, tespih, Kur'an ve sabah ışığı kullanılsın."
-    )
-
+def ollama_uzun_bolum_uret(konu, deger_temasi, hedef_sahne_sayisi=13):
     prompt = f"""
-    Sen İslami değerlere ve edebe tam bağlı, maneviyatı yüksek YouTube Shorts / Reels videoları yazan usta bir senaristsin.
+    Sen çocuklara İslami değerleri ve güzel ahlakı sevdirmek için Pixar kalitesinde 1.5 - 2 dakikalık animasyon bölümleri yazan ödüllü bir çocuk edebiyatı yazarı ve animasyon yönetmenisin.
+    Kanal Adı: Işık ve Hakikat
     Konu: "{konu}"
+    Ana Değer Teması: "{deger_temasi}"
+    Sahne Sayısı: Tam {hedef_sahne_sayisi} sahne.
 
-    KESİN KURALLAR:
-    1. Dış ses metni (dis_ses) 45 ile 52 kelime arasında olmalı (22-24 saniyelik videoya tam sığmalı).
-    2. İlk cümle izleyiciyi durduran etkileyici bir kanca (Hook) olsun.
-    3. Tam 6 sahne olacak ve tek bir film/hikaye akışı gibi birbirini takip edecek.
-    4. FİZİKSEL GERÇEKLİK KURALI: Havada uçan nesneler, yerçekimine aykırı görüntüler, gerçek hayatta imkansız olaylar KESİNLİKLE yazılmayacak; her sahne doğal, mantıklı ve gerçekçi fizik kurallarına uygun olacak.
-    5. {gorsel_kural}
+    SÜRE VE UZUNLUK KURALI:
+    - Bu bölüm en az 65 saniye, en fazla 150 saniye sürmelidir!
+    - Bu nedenle her sahnenin Türkçe diyalog/anlatım metni (`metin`) **13 ile 20 kelime** uzunluğunda (2 akıcı cümle) olmalı; toplam metin 180-260 kelime arasında tutmalıdır.
+
+    PEDAGOJİK VE İZLENEBİLİRLİK KURALLARI:
+    1. SEVGİ DİLİ (KORKUTMAK YASAK): Çocuklara parmak sallayan, korkutan veya ceza vurgusu yapan hiçbir ifade kullanma. Merak, şefkat, neşe, paylaşma ve Allah sevgisini doğal bir olay örgüsüyle hissettir.
+    2. SABİT EVREN KARAKTERLERİ: Hikâyede mutlaka aşağıdaki karakter etiketlerini kullan ve her karede en fazla 2 karakter göster:
+       - `[CHAR_1]`: 7 yaşındaki meraklı ve neşeli çocuk Ömer (rol: "cocuk")
+       - `[CHAR_2]`: 68 yaşındaki şefkatli ve bilge Mustafa Dede (rol: "yasli")
+       - `[CHAR_3]`: Sevimli tekir yavru kedi Pamuk (konuşmaz, sevimli tepkiler verir)
+    3. MEKÂN SÜREKLİLİĞİ: Tüm sahneler aynı huzurlu mekânda geçsin ve `mekan_dna` alanında bu mekânı İngilizce tanımla.
+    4. BÖLÜM KURGU YAYI ({hedef_sahne_sayisi} SAHNE):
+       - Sahne 1-2 (GİRİŞ & KANCA): Ömer ve kedisi Pamuk'un neşeli bir oyunu veya merak uyandıran keşfi.
+       - Sahne 3-5 (SORU & MERAK): Ömer'in günlük hayatta karşılaştığı küçük bir ikilem veya Mustafa Dede'ye sorduğu meraklı soru.
+       - Sahne 6-9 (DEDENİN HİKMETLİ ANLATIMI): Mustafa Dede'nin sıcak bir tebessüm ve kısa bir örnekle İslam'ın güzelliğini açıklaması.
+       - Sahne 10-12 (UYGULAMA & İYİLİK): Ömer'in öğrendiği güzel davranışı hemen neşeyle hayata geçirmesi.
+       - Sahne 13-{hedef_sahne_sayisi} (SICAK FİNAL): Ömer, Mustafa Dede ve Pamuk'un huzurlu, gülümseten kapanış sahneleri.
+    5. GÖRSEL VE HAREKET PROMPTLARI: Her `image_prompt` kamera açısı + `[CHAR_X]` etiketi + yüz ifadesi içersin. Her `motion_prompt` tek bir net mimik ve kamera hareketi içersin.
 
     Yanıtı SADECE geçerli JSON formatında ver:
     {{
-        "baslik": "Video başlığı",
-        "dis_ses": "45-52 kelimelik Türkçe metin...",
+        "baslik": "Çocuklar için sıcak ve merak uyandıran bölüm başlığı",
+        "mekan_dna": "{VARSAYILAN_MEKAN_DNA}",
+        "karakterler": {{
+            "CHAR_1": "{VARSAYILAN_KARAKTERLER['CHAR_1']}",
+            "CHAR_2": "{VARSAYILAN_KARAKTERLER['CHAR_2']}",
+            "CHAR_3": "{VARSAYILAN_KARAKTERLER['CHAR_3']}"
+        }},
         "sahneler": [
             {{
                 "sahne_no": 1,
-                "image_prompt": "English visual prompt...",
-                "motion_prompt": "Slow realistic continuous camera movement..."
+                "rol": "anlatici",
+                "metin": "Sabahın altın ışıkları taş avluyu ısıtırken, küçük Ömer kedisi Pamuk ile birlikte bahçedeki çiçekleri merakla inceliyordu.",
+                "image_prompt": "Close-up Pixar 3D shot of [CHAR_1] kneeling playfully beside [CHAR_3] next to blooming red geranium pots in [MEKAN], big curious hazel eyes, warm morning rim light",
+                "motion_prompt": "Omer smiling warmly and pointing gently at a flower, Pamuk blinking big emerald-green eyes and twitching ears, slow camera push-in"
             }}
         ]
     }}
@@ -366,9 +478,9 @@ def ollama_senaryo_uret(konu, stil_adi):
             "format": "json",
             "stream": False,
             "keep_alive": 0,
-            "options": {"num_ctx": 4096, "temperature": 0.6},
+            "options": {"num_ctx": 8192, "num_predict": 4096, "temperature": 0.55},
         },
-        timeout=240,
+        timeout=360,
     )
     res.raise_for_status()
     ham = res.json()["response"].strip()
@@ -377,52 +489,181 @@ def ollama_senaryo_uret(konu, stil_adi):
     return json.loads(ham)
 
 
-async def _edge_tts_kaydet(metin, ses_sanatcisi, ses_hizi, cikti_mp3):
-    communicate = edge_tts.Communicate(metin, ses_sanatcisi, rate=ses_hizi)
+async def _edge_tts_kaydet(metin, ses_sanatcisi, ses_hizi, ses_perdesi, cikti_mp3):
+    communicate = edge_tts.Communicate(metin, ses_sanatcisi, rate=ses_hizi, pitch=ses_perdesi)
     await communicate.save(cikti_mp3)
 
 
-def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, log_alani):
-    is_klasoru.mkdir(parents=True, exist_ok=True)
-    baslik = senaryo.get("baslik", "Manevi Shorts")
-    dis_ses = senaryo["dis_ses"].strip()
-    sahneler = senaryo["sahneler"]
-
-    def log_ekle(mesaj):
-        zaman = datetime.now().strftime("%H:%M:%S")
-        st.session_state["loglar"].append(f"[{zaman}] {mesaj}")
-        log_alani.code("\n".join(st.session_state["loglar"][-20:]), language="text")
-
+def hiz_etiketi_hesapla(baz_hiz_str, fark_int):
     try:
-        # 1. ADIM: SES ÜRETİMİ
-        durum_kutusu.info(f"🎙️ **[1/5] Dış Ses Üretiliyor:** {baslik}")
-        ilerleme_cubugu.progress(8)
-        log_ekle(f"Başlıyor: {baslik} | Stil: {ayarlar['stil_adi']} | Sahne Sayısı: {len(sahneler)}")
+        baz = int(baz_hiz_str.replace("%", "").replace("+", ""))
+    except ValueError:
+        baz = 0
+    toplam = max(-30, min(30, baz + fark_int))
+    return f"{toplam:+d}%"
 
+
+def sessiz_nefes_payi_ekle(giris_wav, cikis_wav, ekstra_sn):
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-i", str(giris_wav),
+            "-af", f"apad=pad_dur={ekstra_sn:.3f}",
+            "-ar", "44100", "-ac", "1", str(cikis_wav),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=True,
+    )
+
+
+def sahne_sesleri_uret(senaryo, is_klasoru, ayarlar, log_ekle):
+    sahneler = senaryo["sahneler"]
+    sahne_metinleri_var = any(s.get("metin", "").strip() for s in sahneler)
+
+    ses_wav = is_klasoru / "ses.wav"
+    parca_wavlar = []
+    sahne_sureleri = []
+    tum_metin_parcalari = []
+
+    if sahne_metinleri_var:
+        for idx, s in enumerate(sahneler, start=1):
+            metin = s.get("metin", "").strip() or "..."
+            tum_metin_parcalari.append(metin)
+            rol = s.get("rol", "anlatici").lower().strip()
+            rol_bilgi = SES_ROLLERI.get(rol, SES_ROLLERI["anlatici"])
+
+            if ayarlar.get("coklu_ses_aktif", True):
+                sanatci = rol_bilgi["ses"]
+                perde = rol_bilgi["pitch"]
+                hiz = hiz_etiketi_hesapla(ayarlar["ses_hizi"], rol_bilgi["rate_fark"])
+            else:
+                sanatci = ayarlar["ses_sanatcisi"]
+                perde = "+0Hz"
+                hiz = ayarlar["ses_hizi"]
+
+            gecici_mp3 = is_klasoru / f"s_{idx}.mp3"
+            ham_wav = is_klasoru / f"s_ham_{idx}.wav"
+            parca_wav = is_klasoru / f"s_{idx}.wav"
+
+            asyncio.run(_edge_tts_kaydet(metin, sanatci, hiz, perde, str(gecici_mp3)))
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", str(gecici_mp3), "-ar", "44100", "-ac", "1", str(ham_wav)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=True,
+            )
+            gecici_mp3.unlink(missing_ok=True)
+
+            sessiz_nefes_payi_ekle(ham_wav, parca_wav, 0.45)
+            ham_wav.unlink(missing_ok=True)
+
+            sure = librosa.get_duration(path=str(parca_wav))
+            sahne_sureleri.append(sure)
+            parca_wavlar.append(parca_wav)
+
+        ham_toplam = sum(sahne_sureleri)
+
+        if not ayarlar.get("sadece_ilk_sahne_test") and ham_toplam < MIN_VIDEO_SURESI:
+            eksik_sure = (MIN_VIDEO_SURESI + 1.5) - ham_toplam
+            sahne_basi_ek = eksik_sure / max(len(parca_wavlar), 1)
+            log_ekle(
+                f"Süre dengeleme: Ham ses {ham_toplam:.1f} sn -> Minimum 60 sn hedefi için "
+                f"sahne başı +{sahne_basi_ek:.2f} sn atmosfer duraksaması ekleniyor."
+            )
+            yeni_parcalar = []
+            yeni_sureler = []
+            for idx, pw in enumerate(parca_wavlar, start=1):
+                uzatilmis_wav = is_klasoru / f"s_uzun_{idx}.wav"
+                sessiz_nefes_payi_ekle(pw, uzatilmis_wav, sahne_basi_ek)
+                pw.unlink(missing_ok=True)
+                yeni_parcalar.append(uzatilmis_wav)
+                yeni_sureler.append(librosa.get_duration(path=str(uzatilmis_wav)))
+            parca_wavlar = yeni_parcalar
+            sahne_sureleri = yeni_sureler
+
+        if len(parca_wavlar) == 1:
+            shutil.copy2(parca_wavlar[0], ses_wav)
+        else:
+            liste_txt = is_klasoru / "ses_liste.txt"
+            with open(liste_txt, "w", encoding="utf-8") as f:
+                for pw in parca_wavlar:
+                    f.write(f"file '{pw.resolve().as_posix()}'\n")
+            subprocess.run(
+                ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(liste_txt), "-c", "copy", str(ses_wav)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=True,
+            )
+
+        toplam_ses_suresi = librosa.get_duration(path=str(ses_wav))
+        if toplam_ses_suresi > MAX_VIDEO_SURESI:
+            log_ekle(f"Uyarı: Toplam süre {toplam_ses_suresi:.1f} sn, maksimum 180 sn sınırına kırpılacak.")
+            toplam_ses_suresi = MAX_VIDEO_SURESI
+
+        tam_metin = " ".join(tum_metin_parcalari)
+        return ses_wav, toplam_ses_suresi, sahne_sureleri, tam_metin
+
+    else:
+        dis_ses = senaryo.get("dis_ses", "").strip()
         gecici_mp3 = is_klasoru / "gecici.mp3"
-        ses_wav = is_klasoru / "ses.wav"
-        asyncio.run(_edge_tts_kaydet(dis_ses, ayarlar["ses_sanatcisi"], ayarlar["ses_hizi"], str(gecici_mp3)))
+        ham_wav = is_klasoru / "gecici_ham.wav"
+        asyncio.run(_edge_tts_kaydet(dis_ses, ayarlar["ses_sanatcisi"], ayarlar["ses_hizi"], "+0Hz", str(gecici_mp3)))
         subprocess.run(
-            ["ffmpeg", "-y", "-i", str(gecici_mp3), "-ar", "44100", "-ac", "1", str(ses_wav)],
+            ["ffmpeg", "-y", "-i", str(gecici_mp3), "-ar", "44100", "-ac", "1", str(ham_wav)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=True,
         )
         gecici_mp3.unlink(missing_ok=True)
-        ses_suresi = librosa.get_duration(path=str(ses_wav))
-        log_ekle(f"[OK] Ses üretildi. Gerçek ses süresi: {ses_suresi:.2f} saniye")
+        ham_sure = librosa.get_duration(path=str(ham_wav))
 
-        # 2. ADIM: ALTYAZI ÜRETİMİ (HIZLI MEDIUM MODEL + HALÜSİNASYON FİLTRELİ)
-        durum_kutusu.info("📝 **[2/5] Faster-Whisper (Medium) ile Altyazı Çıkarılıyor...**")
-        ilerleme_cubugu.progress(16)
+        if not ayarlar.get("sadece_ilk_sahne_test") and ham_sure < MIN_VIDEO_SURESI:
+            sessiz_nefes_payi_ekle(ham_wav, ses_wav, (MIN_VIDEO_SURESI + 1.5) - ham_sure)
+            ham_wav.unlink(missing_ok=True)
+        else:
+            shutil.move(str(ham_wav), str(ses_wav))
+
+        toplam_ses_suresi = min(librosa.get_duration(path=str(ses_wav)), MAX_VIDEO_SURESI)
+        esit_sure = toplam_ses_suresi / max(len(sahneler), 1)
+        sahne_sureleri = [esit_sure for _ in sahneler]
+        return ses_wav, toplam_ses_suresi, sahne_sureleri, dis_ses
+
+
+def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, log_alani):
+    is_klasoru.mkdir(parents=True, exist_ok=True)
+    baslik = senaryo.get("baslik", "Işık ve Hakikat Animasyon")
+    karakterler_sozlugu = senaryo.get("karakterler", VARSAYILAN_KARAKTERLER)
+    mekan_dna = senaryo.get("mekan_dna", "")
+
+    calisma_senaryosu = json.loads(json.dumps(senaryo))
+    if ayarlar.get("sadece_ilk_sahne_test"):
+        calisma_senaryosu["sahneler"] = calisma_senaryosu["sahneler"][:1]
+        baslik = f"[TEST-1-SAHNE] {baslik}"
+
+    sahneler = calisma_senaryosu["sahneler"]
+
+    def log_ekle(mesaj):
+        zaman = datetime.now().strftime("%H:%M:%S")
+        st.session_state["loglar"].append(f"[{zaman}] {mesaj}")
+        log_alani.code("\n".join(st.session_state["loglar"][-22:]), language="text")
+
+    try:
+        # 1. ADIM: ÇOKLU KARAKTER SESLENDİRME & 1-3 DK SÜRE DENGELEME
+        durum_kutusu.info(f"🎙️ **[1/5] Karakter Seslendirmeleri Üretiliyor:** {baslik}")
+        ilerleme_cubugu.progress(6)
+        log_ekle(f"Başlıyor: {baslik} | Stil: {ayarlar['stil_adi']} | Sahne: {len(sahneler)}")
+
+        ses_wav, ses_suresi, hedef_sahne_sureleri, tam_metin = sahne_sesleri_uret(
+            calisma_senaryosu, is_klasoru, ayarlar, log_ekle
+        )
+        log_ekle(f"[OK] Seslendirme hazır. Toplam Süre: {ses_suresi:.2f} sn ({ses_suresi/60:.2f} dk)")
+
+        # 2. ADIM: ALTYAZI ÜRETİMİ
+        durum_kutusu.info("📝 **[2/5] Faster-Whisper ile Altyazı Çıkarılıyor...**")
+        ilerleme_cubugu.progress(12)
         ses_dizisi, _ = librosa.load(str(ses_wav), sr=16000, mono=True)
 
-        try:
-            model = WhisperModel("medium", device="cuda", compute_type="float16")
-        except Exception as e:
-            log_ekle(f"[UYARI] CUDA Whisper yerine CPU moduna geçildi: {e}")
-            model = WhisperModel("medium", device="cpu", compute_type="int8")
-
+        model = WhisperModel("medium", device="cpu", compute_type="int8")
         segments, _ = model.transcribe(
             ses_dizisi,
             language="tr",
@@ -440,10 +681,10 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
             srt_klasik_olustur(segment_listesi, altyazi_yolu, ses_suresi)
 
         del model
-        tam_bellek_temizle(comfy_modelleri_bosalt=True)
-        log_ekle(f"[OK] Altyazı hazır ve halüsinasyonlardan temizlendi ({ayarlar['altyazi_stili']}).")
+        tam_bellek_temizle(comfy_modelleri_bosalt=False)
+        log_ekle(f"[OK] Altyazı hazır ({ayarlar['altyazi_stili']}).")
 
-        # 3. ADIM: COMFYUI SAHNE ÜRETİMİ (KUYRUK VE HATA KONTROLLÜ)
+        # 3. ADIM: COMFYUI SAHNE ÜRETİMİ
         if not comfyui_durum_kontrol():
             raise RuntimeError("ComfyUI sunucusu (127.0.0.1:8188) kapalı görünüyor! Önce ComfyUI'yi başlatın.")
 
@@ -454,29 +695,47 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
         dna_metni = stil_bilgi["dna"]
         motion_dna = stil_bilgi["motion_dna"]
         negatif_ek = stil_bilgi["negatif"]
+        wan_negatif_ek = stil_bilgi.get("wan_negatif", negatif_ek)
+        wan_shift = stil_bilgi.get("wan_shift", 6.5)
+        wan_kare_sayisi = ayarlar.get("wan_kare_sayisi", 81)
 
         video_dosyalari = []
         ortak_seed = random.randint(100000, 999999)
         toplam_sahne = len(sahneler)
 
         for idx, sahne in enumerate(sahneler, start=1):
-            ilerleme = 20 + int((idx - 1) / toplam_sahne * 60)
+            ilerleme = 15 + int((idx - 1) / toplam_sahne * 68)
             ilerleme_cubugu.progress(ilerleme)
-            durum_kutusu.info(f"🎬 **[3/5] ComfyUI Sahne {idx}/{toplam_sahne} Üretiliyor...**")
+            durum_kutusu.info(f"🎬 **[3/5] ComfyUI Sahne {idx}/{toplam_sahne} Üretiliyor ({wan_kare_sayisi} kare)...**")
 
-            temiz_img_prompt = prompt_guvenlik_filtrele(sahne["image_prompt"], ayarlar["filtre_modu"])
+            karakterli_prompt = karakter_ve_mekan_enjekte_et(
+                sahne["image_prompt"], karakterler_sozlugu, mekan_dna
+            )
+            temiz_img_prompt = prompt_gercekcilik_filtrele(karakterli_prompt, ayarlar["gercekcilik_kalkani"])
             pozitif_prompt = f"{temiz_img_prompt}, {dna_metni}".strip(" ,") if dna_metni else temiz_img_prompt
 
-            ham_motion = sahne.get("motion_prompt", "Slow smooth cinematic camera push-in")
-            pozitif_motion = f"{ham_motion}, {motion_dna}".strip(" ,")
+            rol = sahne.get("rol", "anlatici").lower().strip()
+            konusma_mimigi = (
+                "character speaking warmly with expressive animated facial expressions and gentle lip movement, "
+                if rol in ("cocuk", "yasli", "kadin", "erkek")
+                else ""
+            )
+            ham_motion = sahne.get("motion_prompt", "Expressive subtle movement, smooth cinematic camera push-in")
+            pozitif_motion = f"{konusma_mimigi}{ham_motion}, {motion_dna}".strip(" ,")
 
             wf = json.loads(json.dumps(sablon))
             sahne_seed = ortak_seed + idx
             wf["3"]["inputs"]["text"] = pozitif_prompt
             if "21" in wf:
-                wf["21"]["inputs"]["text"] = f"inappropriate, adult content, yoga, {negatif_ek}"
+                wf["21"]["inputs"]["text"] = negatif_ek
             wf["6"]["inputs"]["seed"] = sahne_seed
             wf["12"]["inputs"]["text"] = pozitif_motion
+            if "13" in wf:
+                wf["13"]["inputs"]["text"] = wan_negatif_ek
+            if "16" in wf:
+                wf["16"]["inputs"]["length"] = wan_kare_sayisi
+            if "17" in wf:
+                wf["17"]["inputs"]["shift"] = wan_shift
             wf["18"]["inputs"]["seed"] = sahne_seed
 
             res = requests.post(f"{COMFY_URL}/prompt", json={"prompt": wf}, timeout=10)
@@ -503,64 +762,76 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
                     log_ekle(f"[OK] Sahne {idx}/{toplam_sahne} tamamlandı ({gecen_sn} sn).")
                     break
 
-                # Kuyruk kontrolu ve canli sure bildirimi
                 if gecen_sn > 0 and gecen_sn % 15 == 0:
                     q_durum = requests.get(f"{COMFY_URL}/queue", timeout=5).json()
                     if not q_durum.get("queue_running") and not q_durum.get("queue_pending"):
                         raise RuntimeError(
-                            f"ComfyUI Sahne {idx} kuyruktan düştü (Olası 16GB VRAM taşması veya ComfyUI hatası). "
-                            "ComfyUI terminalini kontrol edin."
+                            f"ComfyUI Sahne {idx} kuyruktan düştü. ComfyUI terminalini kontrol edin."
                         )
                     durum_kutusu.info(f"🎬 **[3/5] ComfyUI Sahne {idx}/{toplam_sahne} İşleniyor... ({gecen_sn} sn)**")
 
-                if gecen_sn > 300:
-                    raise RuntimeError(f"Sahne {idx} 300 saniye zaman aşımına uğradı. ComfyUI yanıt vermiyor.")
+                if gecen_sn > 1200:
+                    raise RuntimeError(f"Sahne {idx} 1200 saniye zaman aşımına uğradı.")
 
                 time.sleep(3)
 
-        # ComfyUI VRAM modellerini tamamen bosalt
         tam_bellek_temizle(comfy_modelleri_bosalt=True)
         log_ekle("[OK] ComfyUI VRAM modelleri temizlendi.")
 
-        # 4. ADIM: FFMPEG AKIŞKAN KARE ENTERPOLASYONU + SÜRE SENKRONU + KURGU
-        durum_kutusu.info("🎞️ **[4/5] FFmpeg ile Akıcı Kare Harmanlama (30fps) ve Kurgu Yapılıyor...**")
-        ilerleme_cubugu.progress(84)
+        # 4. ADIM: SIFIR HAYALET GÖLGE + SİNEMATİK GEÇİŞLERLE KURGU
+        durum_kutusu.info("🎞️ **[4/5] FFmpeg ile Kristal Netlikte Sinematik Kurgu Yapılıyor...**")
+        ilerleme_cubugu.progress(86)
 
         n = len(video_dosyalari)
         girdiler = []
         gercek_sureler = []
         for v in video_dosyalari:
             girdiler.extend(["-i", v])
-            gercek_sureler.append(librosa.get_duration(path=v))
+            gercek_sureler.append(video_suresi_al(v))
+
+        secili_gecis_listesi = GECIS_PRESETLERI[ayarlar["gecis_efekti"]]
+        kare_enterpolasyon = ayarlar.get("kare_enterpolasyon", "Kristal Netlik (Sıfır Hayalet Gölge — Önerilen)")
 
         filtre_parcalari = []
+        senkron_sureler = []
         for i in range(n):
+            gecis_sure_i = secili_gecis_listesi[i % len(secili_gecis_listesi)][1] if i < n - 1 else 0.30
+            hedef_s = hedef_sahne_sureleri[i] + gecis_sure_i
+            ham_s = max(gercek_sureler[i], 0.5)
+
+            # Karakter hareketini sündürmemek için maksimum 1.25x doğal esneme; kalan süreyi temiz son kare bekleyişiyle tamamla
+            carpan = min(1.25, max(1.0, hedef_s / ham_s))
+            oynatma_s = ham_s * carpan
+            bekleme_s = max(0.0, hedef_s - oynatma_s)
+            toplam_sahne_s = oynatma_s + bekleme_s
+            senkron_sureler.append(toplam_sahne_s)
+
+            if "Optik Akış" in kare_enterpolasyon:
+                fps_filtresi = "minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+            else:
+                # mi_mode=blend KULLANILMAZ -> karakterlerde çift yüz / hayalet gölgelenme (ghosting) sıfırlanır
+                fps_filtresi = "fps=30"
+
+            tpad_ek = f",tpad=stop_mode=clone:stop_duration={bekleme_s:.3f}" if bekleme_s > 0.02 else ""
+
             filtre_parcalari.append(
-                f"[{i}:v]scale=1080:1920:flags=lanczos,minterpolate=fps=30:mi_mode=blend,format=yuv420p[v{i}];"
+                f"[{i}:v]scale=1080:1920:flags=lanczos,setpts={carpan:.4f}*PTS,{fps_filtresi}{tpad_ek},"
+                f"eq=contrast=1.04:saturation=1.07,format=yuv420p[v{i}];"
             )
 
-        gecis_haritasi = {
-            "Yumuşak Erime (Fade)": ("fade", 0.5),
-            "Sola Kaydırma (Slide Left)": ("slideleft", 0.4),
-            "Keskin Geçiş (Cut)": ("fade", 0.01),
-        }
-        gecis_tipi, gecis_suresi = gecis_haritasi[ayarlar["gecis_efekti"]]
-
         onceki = "[v0]"
-        birikimli_sure = gercek_sureler[0]
+        birikimli_sure = senkron_sureler[0]
         for i in range(1, n):
+            gecis_tipi, gecis_suresi = secili_gecis_listesi[(i - 1) % len(secili_gecis_listesi)]
             offset = max(0.1, birikimli_sure - gecis_suresi)
             cikis = f"[vx{i}]" if i < n - 1 else "[vmerged]"
             filtre_parcalari.append(
-                f"{onceki}[v{i}]xfade=transition={gecis_tipi}:duration={gecis_suresi}:offset={offset:.2f}{cikis};"
+                f"{onceki}[v{i}]xfade=transition={gecis_tipi}:duration={gecis_suresi:.2f}:offset={offset:.2f}{cikis};"
             )
             onceki = cikis
-            birikimli_sure = offset + gercek_sureler[i]
+            birikimli_sure = offset + senkron_sureler[i]
 
-        ham_video_suresi = birikimli_sure
-        hedef_sure = ses_suresi + 0.35
-        hiz_carpani = max(1.0, hedef_sure / max(ham_video_suresi, 1.0))
-        log_ekle(f"Akıcı Süre Senkronu: Ham {ham_video_suresi:.1f}sn -> Ses {ses_suresi:.1f}sn (Çarpan: {hiz_carpani:.2f}x)")
+        giris_etiketi = "[v0]" if n == 1 else "[vmerged]"
 
         altyazi_ffmpeg_yol = str(altyazi_yolu).replace("\\", "/")
         if ayarlar["altyazi_stili"] == "Karaoke (Altın Sarısı Vurgulu .ass)":
@@ -571,7 +842,7 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
                 f"PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1'"
             )
 
-        filtre_parcalari.append(f"[vmerged]setpts={hiz_carpani:.4f}*PTS,{altyazi_filtresi}[vfinal]")
+        filtre_parcalari.append(f"{giris_etiketi}{altyazi_filtresi}[vfinal]")
         filter_complex = "".join(filtre_parcalari)
 
         zaman_damgasi = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -589,7 +860,8 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
                 + [
                     "-filter_complex", filter_complex,
                     "-map", "[vfinal]", "-map", "[afinal]",
-                    "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-shortest",
+                    "-t", f"{MAX_VIDEO_SURESI:.2f}",
+                    "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p", "-shortest",
                     str(final_dosya),
                 ]
             )
@@ -602,24 +874,27 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
                 + [
                     "-filter_complex", filter_complex,
                     "-map", "[vfinal]", "-map", f"{ses_index}:a",
-                    "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", "-shortest",
+                    "-t", f"{MAX_VIDEO_SURESI:.2f}",
+                    "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p", "-shortest",
                     str(final_dosya),
                 ]
             )
 
         subprocess.run(komut, check=True)
-        log_ekle(f"[OK] Final video render edildi: {final_dosya.name}")
+        final_sure = video_suresi_al(final_dosya)
+        log_ekle(f"[OK] Final bölüm render edildi: {final_dosya.name} (Süre: {final_sure:.1f} sn / {final_sure/60:.2f} dk)")
 
-        # 5. ADIM: INSTAGRAM REELS & TIKTOK PAYLAŞIM METİNLERİ
-        durum_kutusu.info("📱 **[5/5] Instagram Reels ve TikTok Paylaşım Metinleri Oluşturuluyor...**")
-        ilerleme_cubugu.progress(94)
-        sosyal_postlar = sosyal_medya_metni_uret(baslik, dis_ses)
-        log_ekle("[OK] Instagram Reels ve TikTok paylaşım metinleri hazırlandı.")
+        # 5. ADIM: PAYLAŞIM METİNLERİ
+        durum_kutusu.info("📱 **[5/5] YouTube, Instagram Reels & TikTok Açıklamaları Oluşturuluyor...**")
+        ilerleme_cubugu.progress(95)
+        sosyal_postlar = sosyal_medya_metni_uret(baslik, tam_metin)
+        log_ekle("[OK] Sosyal medya açıklamaları hazırlandı.")
 
         gecmis_kayit = {
             "id": zaman_damgasi,
             "tarih": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "baslik": baslik,
+            "sure_sn": round(final_sure, 1),
             "video_yolu": str(final_dosya),
             "stil": ayarlar["stil_adi"],
             "senaryo": senaryo,
@@ -630,7 +905,7 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
 
         shutil.rmtree(is_klasoru, ignore_errors=True)
         ilerleme_cubugu.progress(100)
-        log_ekle("[TAMAMLANDI] Tüm işlemler bitti, geçici dosyalar ve bellek temizlendi.")
+        log_ekle("[TAMAMLANDI] Tüm işlemler bitti, bellek temizlendi.")
         return gecmis_kayit
 
     finally:
@@ -650,10 +925,10 @@ if st.session_state.get("kuyruk"):
 
 sayfa_yenileme_korumasi(st.session_state["uretim_aktif"])
 
-st.title("🎬 Shorts Fabrikası — Yerel AI Video Stüdyosu")
+st.title("🌙 Işık ve Hakikat — Çocuk Animasyon & Kısa Film Stüdyosu (1–3 Dk)")
 
 if st.session_state["uretim_aktif"]:
-    st.warning("⚠️ **Üretim Devam Ediyor:** Sayfayı yenilemeyin veya kapatmayın; yanlışlıkla basılırsa tarayıcı onay penceresi uyaracaktır.")
+    st.warning("⚠️ **Üretim Devam Ediyor:** Sayfayı yenilemeyin veya kapatmayın.")
 
 # --- SOL KONTROL PANELİ ---
 with st.sidebar:
@@ -669,39 +944,64 @@ with st.sidebar:
         st.toast("RAM ve ekran kartı VRAM belleği boşaltıldı!", icon="✅")
 
     st.divider()
-    st.subheader("🎨 Görsel & Güvenlik Ayarları")
+    st.subheader("🎨 Animasyon & Görüntü Netliği")
     stil_adi = st.selectbox(
-        "Görsel Stili (DNA)",
+        "Görsel Stil (DNA)",
         list(GORSEL_STILLERI.keys()),
         index=0,
     )
 
-    varsayilan_filtre_idx = 1 if ("Çizgi Film" in stil_adi or "İllüstrasyon" in stil_adi) else 0
-    filtre_modu = st.selectbox(
-        "İçerik Güvenlik Filtresi",
+    kare_enterpolasyon = st.selectbox(
+        "Kare İşleme Modu (Hayalet Gölge Koruması)",
         [
-            "Katı (İnsan Figürü Tamamen Yasak)",
-            "Esnek (Çizgi Film Karakter İzinli, Uygunsuz Yasak)",
-            "Kapalı (Hiç Dokunma)",
+            "Kristal Netlik (Sıfır Hayalet Gölge — Önerilen)",
+            "Optik Akış 30fps (MCI Hareket Telafili — Yavaş Render)",
         ],
-        index=varsayilan_filtre_idx,
+        index=0,
+        help="Eski 'blend' modundaki çift yüz/gölge sorununu tamamen ortadan kaldırır.",
     )
 
     gecis_efekti = st.selectbox(
-        "Sahne Geçiş Efekti",
-        ["Yumuşak Erime (Fade)", "Sola Kaydırma (Slide Left)", "Keskin Geçiş (Cut)"],
+        "Sinematik Sahne Geçişi",
+        list(GECIS_PRESETLERI.keys()),
         index=0,
     )
 
+    wan_kare_secimi = st.selectbox(
+        "Sahne Başı Kare Uzunluğu (Wan 2.1)",
+        [
+            "81 Kare (~5.1 sn ham klip — 1-3 Dk Akıcı Önerilen)",
+            "65 Kare (~4.1 sn ham klip — Dengeli Hız)",
+            "49 Kare (~3.1 sn ham klip — Hızlı Render)",
+        ],
+        index=0,
+    )
+    wan_kare_sayisi = int(wan_kare_secimi.split()[0])
+
+    kalkan_varsayilan = GORSEL_STILLERI[stil_adi]["kalkan_varsayilan"]
+    gercekcilik_kalkani = st.checkbox(
+        "🛡️ İnsansız Mekân Kalkanı (Sadece Kubrick Belgesel İçin)",
+        value=kalkan_varsayilan,
+    )
+
+    sadece_ilk_sahne_test = st.checkbox(
+        "⚡ Hızlı Tek Sahne Testi (1-3 Dk kuralını atlar)",
+        value=False,
+    )
+
     st.divider()
-    st.subheader("🎙️ Ses & Altyazı Ayarları")
+    st.subheader("🎙️ Karakter Sesleri & Altyazı")
+    coklu_ses_aktif = st.checkbox(
+        "🎭 Çoklu Karakter Seslendirmesi (Ömer / Dede / Anlatıcı)",
+        value=True,
+    )
     ses_sanatcisi = st.selectbox(
-        "Seslendirmen",
-        ["tr-TR-AhmetNeural", "tr-TR-EmelNeural"],
+        "Varsayılan Anlatıcı Sesi",
+        ["tr-TR-EmelNeural", "tr-TR-AhmetNeural"],
         index=0,
     )
     ses_hizi = st.select_slider(
-        "Okuma Hızı",
+        "Temel Konuşma Hızı",
         options=["-15%", "-10%", "-5%", "+0%", "+5%", "+10%"],
         value="-5%",
     )
@@ -712,12 +1012,16 @@ with st.sidebar:
     )
 
     fon_muzik_aktif = st.checkbox("Arka Plan Fon Müziği Ekle", value=os.path.exists(ARKA_PLAN_MUZIK))
-    fon_muzik_seviye = st.slider("Fon Müziği Ses Seviyesi (%)", 5, 30, 12, disabled=not fon_muzik_aktif)
+    fon_muzik_seviye = st.slider("Fon Müziği Ses Seviyesi (%)", 5, 30, 10, disabled=not fon_muzik_aktif)
 
 aktif_ayarlar = {
     "stil_adi": stil_adi,
-    "filtre_modu": filtre_modu,
+    "kare_enterpolasyon": kare_enterpolasyon,
     "gecis_efekti": gecis_efekti,
+    "wan_kare_sayisi": wan_kare_sayisi,
+    "gercekcilik_kalkani": gercekcilik_kalkani,
+    "sadece_ilk_sahne_test": sadece_ilk_sahne_test,
+    "coklu_ses_aktif": coklu_ses_aktif,
     "ses_sanatcisi": ses_sanatcisi,
     "ses_hizi": ses_hizi,
     "altyazi_stili": altyazi_stili,
@@ -728,74 +1032,114 @@ aktif_ayarlar = {
 col_sol, col_sag = st.columns([1.3, 1])
 
 with col_sol:
-    tab_elle, tab_json, tab_ollama, tab_gecmis = st.tabs([
-        "✍️ 1. Elle Giriş",
-        "📋 2. ChatGPT JSON",
-        "🤖 3. Ollama Üretim",
-        "📚 4. Geçmiş İşler",
+    tab_ollama, tab_seri, tab_json, tab_gecmis = st.tabs([
+        "🤖 1. 1-3 Dk Bölüm Senaristi (Ollama)",
+        "🌙 2. Manuel Bölüm Editörü",
+        "📋 3. JSON Senaryo",
+        "📚 4. Geçmiş Bölümler",
     ])
 
-    # --- SEKME 1: ELLE GİRİŞ ---
-    with tab_elle:
-        elle_baslik = st.text_input("Video Başlığı", value="Sabah Namazı: Kalbin Dirilişi")
-        elle_dis_ses = st.text_area(
-            "Türkçe Dış Ses Metni (İdeal: 42 - 52 kelime)",
-            height=130,
-            value=(
-                "Gecenin en derin sessizliğinde herkes uyurken, seni yatağından kaldıran o gizli çağrıyı hiç düşündün mü? "
-                "Abdest suyu yüzüne değdiğinde sadece uykun değil, kalbinin üzerindeki tüm ağırlıklar da akıp gider. "
-                "Çünkü sabah namazı, güne dünyadan önce Rabbinle başlama şerefidir."
-            ),
+    # --- SEKME 1: OLLAMA 1-3 DAKİKALIK PEDAGOJİK SENARİST ---
+    with tab_ollama:
+        st.info("🎯 **Hedef Süre:** Minimum **60 saniye (1 dk)** — Maksimum **180 saniye (3 dk)** (12–18 sahne)")
+        deger_temasi = st.selectbox(
+            "Kazandırılacak Güzel Ahlak / Manevi Değer",
+            [
+                "Paylaşmak ve Cömertlik",
+                "Şükür ve Nimetlerin Kıymetini Bilmek",
+                "Hayvanlara ve Doğaya Merhamet",
+                "Namaz ve Ezan Sevgisi",
+                "Dürüstlük ve Emanete Sahip Çıkmak",
+                "Anne-Babaya ve Büyüklere Saygı",
+                "Selamlaşmak ve Tebessüm Etmek",
+            ],
+            index=0,
         )
-        kelime_sayisi = len(elle_dis_ses.split())
-        tahmini_sn = kelime_sayisi * 0.46
-        st.caption(f"Kelime Sayısı: **{kelime_sayisi}** | Tahmini Ses Süresi: **~{tahmini_sn:.1f} saniye**")
-
-        st.markdown("**6 Sahne Görsel ve Hareket Promptları (İngilizce):**")
-        varsayilan_sahneler = [
-            ("Wide shot of a serene Ottoman mosque courtyard at dawn, crescent minaret silhouette against deep blue and amber sky", "Slow continuous cinema camera push-in forward, gentle morning mist"),
-            ("Close-up of crystal clear water flowing from a carved marble mosque fountain tap for ablution, warm dawn reflection", "Smooth camera tilt down toward realistic water ripples"),
-            ("Grand carved wooden mosque entrance doors slowly opening to reveal warm golden morning light inside", "Smooth forward dolly movement through the doorway"),
-            ("Sunbeams streaming through high arched stained-glass mosque windows illuminating floating dust motes", "Slow upward camera tilt toward the illuminated dome"),
-            ("Handwoven traditional prayer rug laid on soft mosque carpet with an amber prayer beads tasbih resting beside it", "Slow continuous orbit around the prayer rug and tasbih"),
-            ("Ornate tiled mihrab niche bathed in peaceful golden sunrise glow, serene empty prayer hall", "Slow steady push-in toward the mihrab"),
-        ]
-
-        elle_sahneler = []
-        for i in range(6):
-            with st.expander(f"Sahne {i+1}", expanded=(i < 2)):
-                img_p = st.text_input(f"Sahne {i+1} Görsel Promptu", value=varsayilan_sahneler[i][0], key=f"img_{i}")
-                mot_p = st.text_input(f"Sahne {i+1} Hareket Promptu", value=varsayilan_sahneler[i][1], key=f"mot_{i}")
-                elle_sahneler.append({"sahne_no": i + 1, "image_prompt": img_p, "motion_prompt": mot_p})
+        konu_girdi = st.text_input(
+            "Bölüm Konusu (Ömer, Mustafa Dede ve Kedi Pamuk)",
+            value="Ezan okunduğunda oyuna ara verip dedesiyle abdest almanın ve Allah'a teşekkür etmenin neşesini keşfeden Ömer",
+        )
+        ollama_sahne_sayisi = st.slider("Bölüm Sahne Sayısı (12 sahne ≈ 75 sn, 16 sahne ≈ 110 sn)", 10, 18, 13)
 
         if st.button(
-            "🚀 Bu Senaryoyu Üret",
+            "✨ 1-3 Dakikalık Bölüm Senaryosu Yaz ve Üret",
             type="primary",
             use_container_width=True,
-            key="btn_elle",
+            key="btn_ollama",
+            disabled=st.session_state["uretim_aktif"],
+        ):
+            with st.spinner("Ollama 1-3 dakikalık tam bölüm senaryosunu ve kamera açılarını kurguluyor..."):
+                senaryo_veri = ollama_uzun_bolum_uret(
+                    konu_girdi, deger_temasi, hedef_sahne_sayisi=ollama_sahne_sayisi
+                )
+                st.session_state["kuyruk"] = [senaryo_veri]
+                st.rerun()
+
+    # --- SEKME 2: MANUEL BÖLÜM EDİTÖRÜ ---
+    with tab_seri:
+        k_baslik = st.text_input("Bölüm Başlığı", value="Ömer ve Pamuk'un Şükür Bahçesi")
+        mekan_dna_girdi = st.text_input(
+            "🏛️ Sabit Mekân & Işık Kilidi ([MEKAN])",
+            value=VARSAYILAN_MEKAN_DNA,
+        )
+
+        c_dna1, c_dna2, c_dna3 = st.columns(3)
+        with c_dna1:
+            char1_dna = st.text_area("Ömer [CHAR_1]", height=100, value=VARSAYILAN_KARAKTERLER["CHAR_1"])
+        with c_dna2:
+            char2_dna = st.text_area("Mustafa Dede [CHAR_2]", height=100, value=VARSAYILAN_KARAKTERLER["CHAR_2"])
+        with c_dna3:
+            char3_dna = st.text_area("Kedi Pamuk [CHAR_3]", height=100, value=VARSAYILAN_KARAKTERLER["CHAR_3"])
+
+        sahne_sayisi_manuel = st.slider("Manuel Sahne Sayısı", 8, 18, 12)
+        manuel_sahneler = []
+        for i in range(sahne_sayisi_manuel):
+            with st.expander(f"Sahne {i+1}", expanded=(i < 2)):
+                s_rol = st.selectbox("Konuşmacı Rolü", list(SES_ROLLERI.keys()), index=0, key=f"rol_{i}")
+                s_metin = st.text_input("Türkçe Konuşma / Anlatım (13-20 kelime önerilir)", value="", key=f"metin_{i}")
+                s_img = st.text_input(
+                    "Görsel Kompozisyon ([CHAR_1/2/3] ve [MEKAN] kullan)",
+                    value="Medium Pixar 3D shot of [CHAR_1] and [CHAR_3] smiling warmly in [MEKAN]",
+                    key=f"k_img_{i}",
+                )
+                s_mot = st.text_input(
+                    "Mimik & Kamera Hareketi",
+                    value="Expressive warm smile and natural blinking, smooth camera push-in",
+                    key=f"k_mot_{i}",
+                )
+                manuel_sahneler.append({
+                    "sahne_no": i + 1,
+                    "rol": s_rol,
+                    "metin": s_metin,
+                    "image_prompt": s_img,
+                    "motion_prompt": s_mot,
+                })
+
+        if st.button(
+            "🚀 Manuel Bölümü Üret (Min 1 Dk)",
+            type="primary",
+            use_container_width=True,
+            key="btn_seri",
             disabled=st.session_state["uretim_aktif"],
         ):
             st.session_state["kuyruk"] = [{
-                "baslik": elle_baslik,
-                "dis_ses": elle_dis_ses,
-                "sahneler": elle_sahneler,
+                "baslik": k_baslik,
+                "mekan_dna": mekan_dna_girdi,
+                "karakterler": {"CHAR_1": char1_dna, "CHAR_2": char2_dna, "CHAR_3": char3_dna},
+                "sahneler": manuel_sahneler,
             }]
             st.rerun()
 
-    # --- SEKME 2: CHATGPT JSON (TEKLİ VEYA ÇOKLU) ---
+    # --- SEKME 3: JSON ---
     with tab_json:
-        st.markdown(
-            "ChatGPT'den aldığın **tek bir JSON objesini** `{ ... }` veya arka arkaya üretilecek "
-            "**çoklu JSON listesini** `[ { ... }, { ... } ]` aşağıya yapıştırabilirsin."
-        )
         json_metni = st.text_area(
-            "JSON İçeriği",
-            height=320,
-            placeholder='[\n  {\n    "baslik": "Adım Adım Abdest",\n    "dis_ses": "...",\n    "sahneler": [...]\n  }\n]',
+            "JSON Senaryo İçeriği (12-18 sahnelik 1-3 dk bölüm formatı)",
+            height=340,
+            placeholder='{\n  "baslik": "...",\n  "mekan_dna": "...",\n  "karakterler": {"CHAR_1": "...", "CHAR_2": "...", "CHAR_3": "..."},\n  "sahneler": [\n    {"sahne_no": 1, "rol": "cocuk", "metin": "...", "image_prompt": "[CHAR_1] ...", "motion_prompt": "..."}\n  ]\n}',
         )
 
         if st.button(
-            "📥 JSON Kuyruğunu Başlat (Tekli / Çoklu)",
+            "📥 JSON Kuyruğunu Başlat",
             type="primary",
             use_container_width=True,
             key="btn_json",
@@ -816,73 +1160,41 @@ with col_sol:
             except json.JSONDecodeError as e:
                 st.error(f"JSON sözdizimi hatası: {e}")
 
-    # --- SEKME 3: OLLAMA OTOMATİK ---
-    with tab_ollama:
-        konu_girdi = st.text_input("Video Konusu", value="Sabah namazına uyanmanın huzuru ve kalbe verdiği dinginlik")
-        if st.button(
-            "✨ Ollama ile Senaryo Oluştur ve Üret",
-            type="primary",
-            use_container_width=True,
-            key="btn_ollama",
-            disabled=st.session_state["uretim_aktif"],
-        ):
-            with st.spinner("Ollama senaryo yazıyor..."):
-                senaryo_veri = ollama_senaryo_uret(konu_girdi, stil_adi)
-                st.session_state["kuyruk"] = [senaryo_veri]
-                st.rerun()
-
-    # --- SEKME 4: GEÇMİŞ İŞLER & ARAMA & YENİDEN ÜRET ---
+    # --- SEKME 4: GEÇMİŞ BÖLÜMLER ---
     with tab_gecmis:
-        st.subheader("📚 Oluşturulan İş Geçmişi")
+        st.subheader("📚 Oluşturulan Animasyon Bölümleri")
         gecmis_listesi = gecmis_yukle()
-        arama_terimi = st.text_input("🔍 Başlık, metin veya stil içinde ara...", placeholder="Örn: abdest, sabah namazı, çizgi film")
+        arama_terimi = st.text_input("🔍 Bölüm başlığı veya konuşma içinde ara...")
 
         filtrelenmis = [
             g for g in gecmis_listesi
             if not arama_terimi
             or arama_terimi.lower() in g.get("baslik", "").lower()
-            or arama_terimi.lower() in g.get("stil", "").lower()
             or arama_terimi.lower() in g.get("senaryo", {}).get("dis_ses", "").lower()
+            or any(arama_terimi.lower() in s.get("metin", "").lower() for s in g.get("senaryo", {}).get("sahneler", []))
         ]
 
-        st.caption(f"Toplam **{len(filtrelenmis)}** kayıt gösteriliyor.")
         for kayit in filtrelenmis[:20]:
-            with st.expander(f"🎬 {kayit['baslik']}  |  {kayit['tarih']}  ({kayit['stil']})"):
-                st.write(f"**Dış Ses Metni:** {kayit['senaryo'].get('dis_ses', '')}")
+            sure_bilgi = f" | {kayit['sure_sn']} sn" if kayit.get("sure_sn") else ""
+            with st.expander(f"🌙 {kayit['baslik']}  |  {kayit['tarih']}{sure_bilgi}"):
+                sen = kayit.get("senaryo", {})
+                if sen.get("sahneler"):
+                    for s in sen["sahneler"]:
+                        if s.get("metin"):
+                            st.write(f"**Sahne {s.get('sahne_no')} ({s.get('rol', 'anlatici')}):** {s.get('metin')}")
                 v_yol = kayit.get("video_yolu", "")
                 if v_yol and os.path.exists(v_yol):
                     st.video(v_yol)
-                else:
-                    st.info("Video dosyası diskte taşınmış veya silinmiş, ancak senaryo kaydı mevcut.")
+                if st.button(
+                    "🔄 Yeniden Üret",
+                    key=f"re_{kayit['id']}",
+                    use_container_width=True,
+                    disabled=st.session_state["uretim_aktif"],
+                ):
+                    st.session_state["kuyruk"] = [kayit["senaryo"]]
+                    st.rerun()
 
-                if kayit.get("sosyal_postlar"):
-                    col_ig, col_tt = st.columns(2)
-                    with col_ig:
-                        st.text_area("Instagram Reels Metni", value=kayit["sosyal_postlar"].get("instagram", ""), height=130, key=f"ig_h_{kayit['id']}")
-                    with col_tt:
-                        st.text_area("TikTok Metni", value=kayit["sosyal_postlar"].get("tiktok", ""), height=130, key=f"tt_h_{kayit['id']}")
-
-                col_b1, col_b2 = st.columns(2)
-                with col_b1:
-                    if st.button(
-                        "🔄 Aynı Senaryoyu Yeniden Üret",
-                        key=f"re_{kayit['id']}",
-                        use_container_width=True,
-                        disabled=st.session_state["uretim_aktif"],
-                    ):
-                        st.session_state["kuyruk"] = [kayit["senaryo"]]
-                        st.rerun()
-                with col_b2:
-                    st.download_button(
-                        "📥 Senaryo JSON İndir",
-                        data=json.dumps(kayit["senaryo"], ensure_ascii=False, indent=2),
-                        file_name=f"{dosya_adi_temizle(kayit['baslik'])}.json",
-                        mime="application/json",
-                        key=f"dl_{kayit['id']}",
-                        use_container_width=True,
-                    )
-
-# --- SAĞ PANEL: ADIM ADIM CANLI İZLEME & ÇIKTI VİDEO + SOSYAL MEDYA POSTLARI ---
+# --- SAĞ PANEL ---
 with col_sag:
     st.subheader("📊 Adım Adım Canlı Üretim Durumu")
     genel_durum = st.empty()
@@ -890,14 +1202,14 @@ with col_sag:
     ilerleme_cubugu = st.progress(0)
     st.markdown("**İşlem Günlüğü (Canlı Log):**")
     log_alani = st.empty()
-    log_alani.code("\n".join(st.session_state["loglar"][-20:]) or "Henüz üretim başlatılmadı...", language="text")
+    log_alani.code("\n".join(st.session_state["loglar"][-22:]) or "Henüz üretim başlatılmadı...", language="text")
 
     if st.session_state.get("kuyruk"):
         kuyruk = st.session_state.pop("kuyruk")
         toplam_is = len(kuyruk)
         try:
             for idx, senaryo in enumerate(kuyruk, start=1):
-                genel_durum.markdown(f"### 🎞️ Kuyruk İlerlemesi: Video **{idx} / {toplam_is}**")
+                genel_durum.markdown(f"### 🎞️ Kuyruk İlerlemesi: Bölüm **{idx} / {toplam_is}**")
                 is_klasoru = CIKTI_KLASORU / f"gecici_is_{idx}_{int(time.time())}"
                 yeni_kayit = tek_video_uret(
                     senaryo,
@@ -908,7 +1220,7 @@ with col_sag:
                     log_alani,
                 )
                 st.session_state["son_kayitlar"].insert(0, yeni_kayit)
-            durum_kutusu.success(f"🎉 Tüm üretim tamamlandı! ({toplam_is} video hazır ve bellek boşaltıldı)")
+            durum_kutusu.success(f"🎉 Animasyon bölümü tamamlandı! ({toplam_is} video hazır)")
         except Exception as hata:
             durum_kutusu.error(f"❌ Hata oluştu: {hata}")
         finally:
@@ -918,18 +1230,14 @@ with col_sag:
 
     if st.session_state["son_kayitlar"]:
         st.divider()
-        st.subheader("🎥 Son Üretilen Videolar & Sosyal Medya Postları")
+        st.subheader("🎥 Son Üretilen Bölümler")
         for kayit in st.session_state["son_kayitlar"][:2]:
             v_yol = kayit["video_yolu"]
             if os.path.exists(v_yol):
-                st.markdown(f"#### 🎬 {kayit['baslik']}")
-                st.caption(f"Dosya: `{v_yol}`")
+                st.markdown(f"#### 🌙 {kayit['baslik']}")
                 st.video(v_yol)
-
                 sosyal = kayit.get("sosyal_postlar", {})
                 if sosyal:
-                    with st.expander("📱 Instagram Reels & TikTok Paylaşım Metinleri (Kopyala)", expanded=True):
-                        st.markdown("**📸 Instagram Reels Açıklaması & Hashtagler:**")
+                    with st.expander("📱 YouTube, Instagram Reels & TikTok Açıklamaları", expanded=True):
                         st.code(sosyal.get("instagram", ""), language="text")
-                        st.markdown("**🎵 TikTok Açıklaması & Etiketler:**")
                         st.code(sosyal.get("tiktok", ""), language="text")

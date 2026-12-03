@@ -24,7 +24,7 @@
   "21": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "floating objects, levitating, impossible physics, surreal, extra limbs, distorted hands, blurry, watermark, text, ugly",
+      "text": "cartoon, anime, 3d render, CGI, illustration, painting, human hands, fingers, face, deformed anatomy, extra limbs, floating objects, levitating, impossible physics, surreal, fantasy, magic, glowing particles, morphing, distorted, blurry, watermark, text, ugly",
       "clip": ["2", 0]
     }
   },
@@ -47,7 +47,7 @@
     "class_type": "KSampler",
     "inputs": {
       "seed": 42,
-      "steps": 12,
+      "steps": 14,
       "cfg": 1.0,
       "sampler_name": "euler",
       "scheduler": "simple",
@@ -101,7 +101,7 @@
   "13": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "static, frozen, choppy, stuttering, jittery, morphing, distorted, impossible physics, floating objects, blurry, watermark, text, ugly, low quality, flickering",
+      "text": "cartoon, anime, 3d render, CGI, deformed hands, extra fingers, morphing, melting, distorted geometry, floating objects, levitating, impossible physics, surreal, fantasy, jerky, choppy, blurry, watermark, text, ugly, low quality, flickering",
       "clip": ["10", 0]
     }
   },
@@ -124,7 +124,7 @@
     "inputs": {
       "width": 480,
       "height": 832,
-      "length": 65,
+      "length": 49,
       "batch_size": 1,
       "positive": ["12", 0],
       "negative": ["13", 0],
@@ -144,8 +144,8 @@
     "class_type": "KSampler",
     "inputs": {
       "seed": 42,
-      "steps": 12,
-      "cfg": 5.5,
+      "steps": 10,
+      "cfg": 5.0,
       "sampler_name": "uni_pc",
       "scheduler": "simple",
       "denoise": 1.0,
