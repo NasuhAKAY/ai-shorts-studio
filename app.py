@@ -509,10 +509,9 @@ def ollama_serbest_yonetmen_uret(kullanici_promptu, hedef_sure_sn=30, seslendirm
     - {ses_talimati}
 
     ZORUNLU YÖNETMENLİK KURALLARI:
-    1. KARAKTER YARATMA & SABİTLEME (CHARACTER DNA):
-       - Kullanıcının istediği karakteri (yaş, etnik köken, yüz hatları, saç rengi/modeli, vücut yapısı, kıyafet dokusu ve renkleri) çok detaylı biçimde İngilizce olarak `karakterler` -> `CHAR_1` (ve varsa `CHAR_2`) altında tanımla.
-       - Kullanıcının "sen belirle" dediği tüm fiziksel özellikleri (yüz, saç, vücut, kıyafet) sen en estetik ve gerçekçi biçimde yarat.
-       - Her sahnenin `image_prompt` metninde bu karakter geçiyorsa mutlaka `[CHAR_1]` etiketini kullan ki tüm sahnelerde aynı yüz ve kıyafet korunsun!
+1. ÇOKLU KARAKTER YARATMA & SABİTLEME (CHARACTER DNA):
+       - Kullanıcının promptunda geçen TÜM karakterleri ve varlıkları (örneğin 1. karakter, 2. karakter, 3. yaratık/hayvan) eksiksiz şekilde ayrı ayrı `CHAR_1`, `CHAR_2`, `CHAR_3` anahtarlarıyla İngilizce tanımla! Asla sadece tek karakter yazıp diğerlerini atlama.
+       - Her sahnenin `image_prompt` metninde o sahnede görünen karakterlerin etiketlerini (`[CHAR_1]`, `[CHAR_2]`, `[CHAR_3]`) mutlaka kullan ve sahneler boyunca tüm karakterleri hikâye örgüsüne dağıt.
     2. MEKÂN & IŞIK SÜREKLİLİĞİ (`mekan_dna`):
        - Kullanıcının tarif ettiği ortamı, hava durumunu, saat dilimini ve ışık atmosferini (ör. karlı Paris, mavi alacakaranlık, sokak lambaları) İngilizce olarak `mekan_dna` alanına yaz ve sahnelerde `[MEKAN]` etiketini kullan.
     3. STİL SADAKATİ:
@@ -734,16 +733,14 @@ def sahne_sesleri_uret(senaryo, is_klasoru, ayarlar, log_ekle):
 
 
 def stil_otomatik_sec(senaryo, secili_stil_adi):
-    """Kullanici 'Otomatik' sectiyse senaryo icerigine gore Fotogercekci veya Pixar stilini secer."""
     if secili_stil_adi != "Otomatik (Senaryo / Prompt Stiline Uyum Sağla)":
         return GORSEL_STILLERI[secili_stil_adi], secili_stil_adi
 
     birlesik_metin = json.dumps(senaryo, ensure_ascii=False).lower()
-    if any(k in birlesik_metin for k in ["pixar", "3d animated", "disney", "cartoon", "anime", "ghibli"]):
-        if "ghibli" in birlesik_metin or "anime" in birlesik_metin:
-            ad = "Ghibli / Sulu Boya Masal Dünyası"
-        else:
-            ad = "Pixar 3D Çocuk Animasyonu (Sıcak & Neşeli)"
+    if any(k in birlesik_metin for k in ["2d", "gouache", "guaj", "folklore", "folklor", "ghibli", "anime", "watercolor", "cel-shaded"]):
+        ad = "Ghibli / Sulu Boya Masal Dünyası"
+    elif any(k in birlesik_metin for k in ["pixar", "3d animated", "disney", "cartoon"]):
+        ad = "Pixar 3D Çocuk Animasyonu (Sıcak & Neşeli)"
     elif any(k in birlesik_metin for k in ["kubrick", "symmetrical one-point"]):
         ad = "Stanley Kubrick Yönetmenlik (İnsansız Mekân Belgesel)"
     else:
@@ -942,21 +939,18 @@ def tek_video_uret(senaryo, is_klasoru, ayarlar, durum_kutusu, ilerleme_cubugu, 
             hedef_s = hedef_sahne_sureleri[i] + gecis_sure_i
             ham_s = max(gercek_sureler[i], 0.5)
 
-            carpan = min(1.25, max(1.0, hedef_s / ham_s))
+            # Son kareyi donduran tpad kaldirildi; klip hedef sure boyunca kesintisiz akar
+            carpan = min(1.75, max(0.85, hedef_s / ham_s))
             oynatma_s = ham_s * carpan
-            bekleme_s = max(0.0, hedef_s - oynatma_s)
-            toplam_sahne_s = oynatma_s + bekleme_s
-            senkron_sureler.append(toplam_sahne_s)
+            senkron_sureler.append(oynatma_s)
 
             if "Optik Akış" in kare_enterpolasyon:
                 fps_filtresi = "minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
             else:
                 fps_filtresi = "fps=30"
 
-            tpad_ek = f",tpad=stop_mode=clone:stop_duration={bekleme_s:.3f}" if bekleme_s > 0.02 else ""
-
             filtre_parcalari.append(
-                f"[{i}:v]scale=1080:1920:flags=lanczos,setpts={carpan:.4f}*PTS,{fps_filtresi}{tpad_ek},"
+                f"[{i}:v]scale=1080:1920:flags=lanczos,setpts={carpan:.4f}*PTS,{fps_filtresi},"
                 f"eq=contrast=1.04:saturation=1.06,format=yuv420p[v{i}];"
             )
 
